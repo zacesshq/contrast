@@ -1,0 +1,95 @@
+# GitHub cancels a job when it finds no runner for it, which mostly happens to the macOS ones, and
+# the whole run then goes red with nothing wrong in the code. This waits a few minutes and reruns
+# only those jobs, up to five times. A run where any job really failed is left red.
+
+name: Retry when GitHub has no runner
+
+on:
+  workflow_run:
+    workflows: [CI, Release]
+    types: [completed]
+
+permissions: {}
+
+concurrency:
+  group: retry-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  retry:
+    name: Rerun the jobs that got no runner
+    # the job below follows its own reruns to the end and must not start again for them
+    if: >-
+      github.event.workflow_run.conclusion != 'success' &&
+      github.event.workflow_run.triggering_actor.login != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    permissions:
+      # to rerun the jobs
+      actions: write
+      # to read why a job was cancelled
+      checks: read
+    steps:
+      # nothing from the run is checked out or executed here, only its id is used
+      - name: Rerun until every job has had a runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          TRIES: "5"
+          WAIT: "180"
+        run: |
+          no_runner='not acquired by Runner'
+
+          for try in $(seq 1 "$TRIES"); do
+            run="$(gh api "repos/$REPO/actions/runs/$RUN_ID")"
+            if [ "$(jq -r .conclusion <<< "$run")" = success ]; then
+              echo "Every job has passed."
+              exit 0
+            fi
+
+            # every job that did not pass has to be one GitHub found no runner for
+            waiting=0
+            while IFS=$'\t' read -r id name; do
+              [ -n "$id" ] || continue
+              if gh api "repos/$REPO/check-runs/$id/annotations" --jq '.[].message' | grep -q "$no_runner"; then
+                echo "No runner: $name"
+                waiting=$((waiting + 1))
+              else
+                echo "Left alone, since this job did not pass for another reason: $name"
+                exit 0
+              fi
+            done < <(gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/jobs?per_page=100" \
+              --jq '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped") | [.id, .name] | @tsv')
+            if [ "$waiting" -eq 0 ]; then
+              echo "No job is waiting for a runner."
+              exit 0
+            fi
+
+            sleep "$WAIT"
+
+            # rerunning an old commit would cancel the run of the newer one. Only the newest
+            # run of a branch is retried
+            newest="$(gh api "repos/$REPO/actions/workflows/$(jq -r .workflow_id <<< "$run")/runs?per_page=100" \
+              | jq -r --argjson run "$run" '[.workflow_runs[]
+                  | select(.head_branch == $run.head_branch and .event == $run.event
+                      and .head_repository.id == $run.head_repository.id)][0].id')"
+            if [ "$newest" != "$RUN_ID" ]; then
+              echo "A newer run has replaced this one."
+              exit 0
+            fi
+
+            # somebody may have rerun it by hand during the wait. It is only followed then
+            if [ "$(gh api "repos/$REPO/actions/runs/$RUN_ID" --jq .status)" = completed ]; then
+              echo "Retry $try of $TRIES."
+              gh api --method POST "repos/$REPO/actions/runs/$RUN_ID/rerun-failed-jobs" > /dev/null
+              sleep 30
+            fi
+            until [ "$(gh api "repos/$REPO/actions/runs/$RUN_ID" --jq .status)" = completed ]; do
+              sleep 30
+            done
+          done
+
+          if [ "$(gh api "repos/$REPO/actions/runs/$RUN_ID" --jq .conclusion)" != success ]; then
+            echo "::warning::GitHub still had no runner after $TRIES retries. Rerun the failed jobs later."
+          fi
