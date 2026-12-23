@@ -1,0 +1,9 @@
+{
+  "$schema": "../../../schema/config.schema.json",
+  "text": 4.5,
+  "non_text": 3,
+  "dim_slots": {
+    "Zacess Light": [1, 2, 3, 4, 5, 6, 9, 10, 11, 12, 13, 14],
+    "Zacess Cream": [1, 2, 3, 4, 5, 6, 9, 10, 11, 12, 13, 14]
+  }
+}

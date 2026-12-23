@@ -1,0 +1,45 @@
+name: New format
+description: Ask for a terminal, editor or palette format to be read.
+labels: ["enhancement"]
+body:
+  - type: input
+    id: app
+    attributes:
+      label: App or palette system
+      placeholder: foot
+    validations:
+      required: true
+  - type: input
+    id: format
+    attributes:
+      label: File format and documentation link
+      description: Where the format and its colour settings are documented.
+      placeholder: INI, https://codeberg.org/dnkl/foot/src/branch/master/foot.ini
+    validations:
+      required: true
+  - type: textarea
+    id: pairs
+    attributes:
+      label: How the app draws its colours
+      description: Anything special about the selection, the cursor, dim text or translucency, with links if you know them.
+  - type: textarea
+    id: sample
+    attributes:
+      label: A sample file
+      description: A scheme we may use as a test fixture, with its licence.
+      render: text
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Contributing
+      options:
+        - label: I would like to write the reader myself.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues for this format.
+          required: true
+        - label: I have read the [Code of Conduct](https://github.com/zacesshq/contrast/blob/main/CODE_OF_CONDUCT.md).
+          required: true

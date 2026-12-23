@@ -1,0 +1,18 @@
+[package]
+name = "zacess-contrast-core"
+description = "WCAG 2.2 contrast ratios, alpha compositing and colour vision simulation"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+# Zacess Profile builds on Rust 1.88. The shared maths stays buildable there
+rust-version = "1.88"
+readme = "README.md"
+keywords = ["accessibility", "contrast", "wcag", "colour-blindness", "low-vision"]
+categories = ["accessibility", "graphics"]
+include = ["/src/**", "/README.md", "/LICENSE", "/NOTICE"]
+
+[dependencies]
+serde.workspace = true

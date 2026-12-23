@@ -1,0 +1,3 @@
+scheme: Alias
+base00: &a "#000000"
+base01: *a

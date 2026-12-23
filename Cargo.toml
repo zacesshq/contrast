@@ -1,0 +1,32 @@
+[workspace]
+resolver = "3"
+members = ["crates/core", "crates/cli", "crates/wasm"]
+default-members = ["crates/core", "crates/cli"]
+
+[workspace.package]
+version = "0.3.0"
+edition = "2024"
+license = "Apache-2.0"
+repository = "https://github.com/zacesshq/contrast"
+homepage = "https://zacess.com"
+authors = ["Zacess <contact@zacess.com>"]
+
+[workspace.dependencies]
+zacess-contrast-core = { version = "0.3.0", path = "crates/core" }
+zacess-contrast = { version = "0.3.0", path = "crates/cli", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+plist = { version = "1", default-features = false }
+saphyr-parser = "=0.4.1"
+toml = { version = "=1.2.3", default-features = false, features = ["parse", "serde", "std"] }
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+
+# the npm package ships this build. It is tuned for size rather than speed
+[profile.wasm]
+inherits = "release"
+opt-level = "s"
+panic = "abort"

@@ -1,0 +1,4 @@
+# every text file is stored and checked out with LF endings. The fixtures and the line numbers
+# in SARIF findings then match on Windows too
+* text=auto eol=lf
+*.itermcolors -text

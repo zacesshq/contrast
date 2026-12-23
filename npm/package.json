@@ -1,0 +1,50 @@
+{
+  "name": "zacess-contrast",
+  "version": "0.3.0",
+  "description": "Check the colour contrast of terminal themes, with JSON and SARIF reports",
+  "license": "Apache-2.0",
+  "author": "Zacess <contact@zacess.com>",
+  "homepage": "https://github.com/zacesshq/contrast#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zacesshq/contrast.git",
+    "directory": "npm"
+  },
+  "bugs": "https://github.com/zacesshq/contrast/issues",
+  "keywords": [
+    "accessibility",
+    "contrast",
+    "wcag",
+    "terminal",
+    "theme",
+    "sarif"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    }
+  },
+  "types": "./index.d.ts",
+  "bin": {
+    "zacess-contrast": "bin/zacess-contrast.js"
+  },
+  "files": [
+    "bin/",
+    "index.js",
+    "index.d.ts",
+    "zacess_contrast.wasm",
+    "README.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test test/",
+    "prepack": "node scripts/build.mjs"
+  }
+}

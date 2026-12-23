@@ -1,0 +1,19 @@
+Zacess Contrast, Copyright 2026 Isaac Adjei
+
+https://zacess.com
+https://github.com/zacesshq/contrast
+
+This product is licensed under the Apache License, Version 2.0. See the LICENSE file.
+
+The contrast core adapts the colour library of Zacess Profile (Apache-2.0) and the terminal
+readers of Zacess Checks (Apache-2.0), both by Zacess.
+
+The test fixtures in tests/fixtures come from Zacess Themes 1.4.0 and from Nord and Tomorrow
+Night adaptations, all under the MIT licence. See tests/fixtures/LICENSE.
+
+Methods:
+- Contrast ratios use the relative luminance and contrast formulas of WCAG 2.2.
+- Lightness and colour distances use OKLab by Bjorn Ottosson (2020).
+- Colour vision deficiencies are simulated with the matrices of Machado, Oliveira and
+  Fernandes, "A Physiologically-based Model for Simulation of Color Vision Deficiency",
+  IEEE Transactions on Visualization and Computer Graphics, 2009.

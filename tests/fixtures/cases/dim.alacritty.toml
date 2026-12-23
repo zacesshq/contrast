@@ -1,0 +1,43 @@
+# Dim Test
+[colors.primary]
+background = "0x101010"
+foreground = "0xe0e0e0"
+dim_foreground = "0x707070"
+
+[colors.cursor]
+cursor = "CellForeground"
+text = "CellBackground"
+
+[colors.selection]
+background = "0x3050a0"
+text = "CellForeground"
+
+[colors.normal]
+black = "0x101010"
+red = "0xff6060"
+green = "0x60d060"
+yellow = "0xe0c040"
+blue = "0x70a0ff"
+magenta = "0xe070e0"
+cyan = "0x50d0d0"
+white = "0xc0c0c0"
+
+[colors.bright]
+black = "0x808080"
+red = "0xff9090"
+green = "0x90f090"
+yellow = "0xffe070"
+blue = "0xa0c0ff"
+magenta = "0xffa0ff"
+cyan = "0x80ffff"
+white = "0xffffff"
+
+[colors.dim]
+black = "0x101010"
+red = "0x803030"
+green = "0x306830"
+yellow = "0x706020"
+blue = "0x385080"
+magenta = "0x703870"
+cyan = "0x286868"
+white = "0x606060"

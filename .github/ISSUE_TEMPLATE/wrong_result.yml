@@ -1,0 +1,43 @@
+name: Wrong result or hard to read
+description: A pair is measured wrongly, paired with the wrong surface or the report is hard to read.
+labels: ["accessibility"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for telling us. We treat an accessibility problem as a bug. You never need to share a diagnosis or anything personal: describe what was hard and we will work from that. If you would rather report privately, email contact@zacess.com.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What kind of problem
+      options:
+        - A ratio is wrong
+        - A colour is paired with the wrong surface
+        - A pair that should be checked is missing
+        - A pass on a theme I find hard to read
+        - The report itself is hard to read or use
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: pair
+    attributes:
+      label: The pair
+      description: The scheme, the pair and what you measured or saw. The JSON line for the pair helps.
+      placeholder: In Nord for kitty, selected text on selection reads 3.1:1 but kitty draws it as white on #434c5e
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: How the terminal draws it (optional)
+      description: A link to the terminal's documentation or source that shows how it chooses the colours.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues for this problem.
+          required: true
+        - label: I have read the [Code of Conduct](https://github.com/zacesshq/contrast/blob/main/CODE_OF_CONDUCT.md).
+          required: true

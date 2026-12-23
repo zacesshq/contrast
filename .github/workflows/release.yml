@@ -1,0 +1,232 @@
+# builds zacess-contrast for each platform when a version tag is pushed and attaches each binary
+# with SHA256SUMS to the GitHub release of that tag. Once every file is attached it publishes both
+# crates to crates.io and the npm package, each through Trusted Publishing. No registry token is
+# stored anywhere. The release itself is made by a maintainer from a signed tag. This workflow
+# waits for it and never creates one.
+#
+# the Zacess Checks contrast action downloads zacess-contrast-linux-x64 and checks it against
+# SHA256SUMS. Those two names must not change
+
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency: release-${{ github.ref }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  version:
+    name: Tag matches every version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compare the tag with Cargo.toml and npm/package.json
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          cargo_version="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)"
+          npm_version="$(jq -r .version npm/package.json)"
+          for found in "$cargo_version" "$npm_version"; do
+            if [ "v$found" != "$TAG" ]; then
+              echo "::error::The tag is $TAG but a manifest says $found. Tag the commit that bumps every version."
+              exit 1
+            fi
+          done
+
+  build:
+    name: ${{ matrix.asset }}
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: aarch64-apple-darwin
+            os: macos-latest
+            asset: zacess-contrast-macos-arm64
+          - target: x86_64-apple-darwin
+            os: macos-latest
+            asset: zacess-contrast-macos-x64
+          - target: x86_64-unknown-linux-musl
+            os: ubuntu-latest
+            asset: zacess-contrast-linux-x64
+          - target: aarch64-unknown-linux-musl
+            os: ubuntu-latest
+            asset: zacess-contrast-linux-arm64
+          - target: x86_64-pc-windows-msvc
+            os: windows-latest
+            asset: zacess-contrast-windows-x64.exe
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: stable
+          targets: ${{ matrix.target }}
+      - name: Set up the musl cross toolchain
+        if: contains(matrix.target, 'musl')
+        uses: taiki-e/setup-cross-toolchain-action@0375eb1d01bea430aa3202965839a7092960a23b # v1.43.1
+        with:
+          target: ${{ matrix.target }}
+      # no build cache here: a release binary is built from a clean checkout every time. Nothing
+      # a pull request left in a shared cache can reach it
+      - run: cargo build --release --locked -p zacess-contrast --target ${{ matrix.target }}
+      - name: Name the binary for the release
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+          ASSET: ${{ matrix.asset }}
+        run: |
+          mkdir out
+          suffix=""
+          [[ "$TARGET" == *windows* ]] && suffix=".exe"
+          cp "target/$TARGET/release/zacess-contrast$suffix" "out/$ASSET"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.asset }}
+          path: out/
+          if-no-files-found: error
+
+  wasm:
+    name: npm package
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: stable
+          targets: wasm32-unknown-unknown
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - name: Build, test and pack the package
+        working-directory: npm
+        run: |
+          npm run build
+          npm test
+          mkdir ../packed
+          npm pack --ignore-scripts --pack-destination ../packed
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm
+          path: packed/
+          if-no-files-found: error
+
+  attach:
+    name: Attach the files to the release
+    needs: [build, wasm]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      # only to attach the built files to the release of this tag
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: zacess-contrast-*
+          path: out
+          merge-multiple: true
+      - name: Write SHA256SUMS
+        working-directory: out
+        run: |
+          sha256sum -- zacess-contrast-* > SHA256SUMS
+          cat SHA256SUMS
+      - name: Wait for the release of this tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          # the maintainer makes the release right after pushing the tag. This is usually quick
+          for attempt in $(seq 1 40); do
+            if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+              exit 0
+            fi
+            echo "No release for $TAG yet (attempt $attempt of 40). Waiting 30 seconds."
+            sleep 30
+          done
+          echo "No release named $TAG exists after 20 minutes. Create it from the tag, then rerun this workflow."
+          exit 1
+      - name: Attach
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release upload "$TAG" out/* --repo "$GITHUB_REPOSITORY" --clobber
+
+  crates:
+    name: Publish to crates.io
+    needs: attach
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: crates-io
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: stable
+      - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+        id: auth
+      - name: Publish the core, then the command line
+        env:
+          TAG: ${{ github.ref_name }}
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+        run: |
+          version="${TAG#v}"
+          agent="zacess-contrast release workflow (https://github.com/zacesshq/contrast)"
+          for crate in zacess-contrast-core zacess-contrast; do
+            found=$(curl -s -o /dev/null -w '%{http_code}' -A "$agent" "https://crates.io/api/v1/crates/$crate/$version")
+            if [ "$found" = "200" ]; then
+              echo "::notice::$crate $version is already on crates.io and was skipped."
+              continue
+            fi
+            cargo publish --locked -p "$crate"
+          done
+
+  npm:
+    name: Publish to npm
+    needs: attach
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm
+          path: packed
+      - name: Publish with provenance
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          if npm view "zacess-contrast@$version" version > /dev/null 2>&1; then
+            echo "::notice::zacess-contrast $version is already on npm. Nothing was published."
+            exit 0
+          fi
+          npm publish packed/zacess-contrast-*.tgz --provenance --access public

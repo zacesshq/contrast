@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/zacesshq/contrast/main/schema/report.schema.json",
+  "title": "Zacess Contrast report",
+  "description": "The output of zacess-contrast --format json.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["$schema", "tool", "result", "rules", "summary", "reports"],
+  "properties": {
+    "$schema": {"type": "string", "format": "uri"},
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": {
+        "name": {"const": "zacess-contrast"},
+        "version": {"type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+"}
+      }
+    },
+    "result": {
+      "description": "fail when any required pair fails, which is also when the command exits 1.",
+      "enum": ["pass", "fail"]
+    },
+    "rules": {"$ref": "config.schema.json#/$defs/resolved"},
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemes", "failed", "checks"],
+      "properties": {
+        "schemes": {"type": "integer", "minimum": 1},
+        "failed": {"type": "integer", "minimum": 0},
+        "checks": {"$ref": "#/$defs/counts"}
+      }
+    },
+    "reports": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/report"}}
+  },
+  "$defs": {
+    "colour": {"type": ["string", "null"], "pattern": "^#[0-9a-f]{6}$"},
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pass", "fail", "advisory", "not_checked"],
+      "properties": {
+        "pass": {"type": "integer", "minimum": 0},
+        "fail": {"type": "integer", "minimum": 0},
+        "advisory": {"type": "integer", "minimum": 0},
+        "not_checked": {"type": "integer", "minimum": 0}
+      }
+    },
+    "report": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "format", "scheme", "result", "notes", "counts", "checks"],
+      "properties": {
+        "file": {"type": "string", "minLength": 1},
+        "format": {
+          "enum": ["windows-terminal", "iterm2", "alacritty", "kitty", "ghostty", "wezterm", "base16", "base24"]
+        },
+        "scheme": {"type": "string", "minLength": 1},
+        "result": {"enum": ["pass", "fail"]},
+        "notes": {
+          "description": "Anything the reader could not measure, such as a colour in an unsupported colour space.",
+          "type": "array",
+          "items": {"type": "string"}
+        },
+        "counts": {"$ref": "#/$defs/counts"},
+        "checks": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/check"}}
+      }
+    },
+    "check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["group", "pair", "foreground", "background", "measure", "value", "floor", "status"],
+      "properties": {
+        "group": {
+          "description": "text, the 16 ANSI colours, dim text, the cursor as a non-text pair or signal colours under simulated colour vision.",
+          "enum": ["text", "ansi", "dim", "non_text", "colour_alone"]
+        },
+        "pair": {"type": "string", "minLength": 1},
+        "slot": {"type": "integer", "minimum": 0, "maximum": 15},
+        "foreground": {
+          "description": "The colour as drawn, after any alpha is composited. For colour_alone, the first colour of the pair.",
+          "$ref": "#/$defs/colour"
+        },
+        "background": {
+          "description": "The surface as drawn, after any alpha is composited. For colour_alone, the second colour of the pair.",
+          "$ref": "#/$defs/colour"
+        },
+        "measure": {"enum": ["ratio", "oklab_distance"]},
+        "value": {"type": ["number", "null"], "minimum": 0},
+        "floor": {"type": "number", "exclusiveMinimum": 0},
+        "status": {"enum": ["pass", "fail", "advisory", "not_checked"]},
+        "note": {"type": "string", "minLength": 1}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"status": {"const": "not_checked"}}},
+          "then": {"properties": {"value": {"type": "null"}}, "required": ["note"]},
+          "else": {"properties": {"value": {"type": "number"}}}
+        },
+        {
+          "if": {"properties": {"measure": {"const": "ratio"}}, "required": ["measure"]},
+          "then": {"properties": {"value": {"type": ["number", "null"], "minimum": 1, "maximum": 21}}}
+        },
+        {
+          "if": {"properties": {"group": {"const": "colour_alone"}}, "required": ["group"]},
+          "then": {
+            "properties": {"measure": {"const": "oklab_distance"}, "status": {"enum": ["pass", "advisory", "not_checked"]}}
+          },
+          "else": {"properties": {"measure": {"const": "ratio"}}}
+        }
+      ]
+    }
+  }
+}
