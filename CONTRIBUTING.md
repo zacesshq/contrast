@@ -78,7 +78,7 @@ and run the tests. A new finding is worth an issue on the themes repository.
 1. Bump `version` in `Cargo.toml` and in `npm/package.json`. The npm test fails until they match.
    Move the Unreleased section of `CHANGELOG.md` under the new version.
 2. Merge that, then push a signed `vX.Y.Z` tag and make the GitHub release from it.
-3. [`release.yml`](.github/workflows/release.yml) attaches the binaries and `SHA256SUMS`, then
+3. Publishing the release starts [`release.yml`](.github/workflows/release.yml). It attaches the binaries and `SHA256SUMS`, then
    publishes both crates and the npm package. See the [workflow guide](.github/workflows/README.md).
 
 ## Project conventions

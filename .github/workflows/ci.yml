@@ -70,6 +70,43 @@ jobs:
       - name: Tests on the oldest supported toolchain
         run: cargo test --locked -p zacess-contrast-core -p zacess-contrast
 
+  apple:
+    # the two Mac programs are built the way the release builds them. A pull request that
+    # breaks one is then caught before a release. The macOS job above still runs every test on a real Mac
+    name: Release binary for ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [aarch64-apple-darwin, x86_64-apple-darwin]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: stable
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: ${{ matrix.target }}
+      - name: Set up the Apple cross linker
+        run: |
+          python3 -m venv "$RUNNER_TEMP/zigbuild"
+          "$RUNNER_TEMP/zigbuild/bin/pip" install --no-deps --require-hashes --only-binary :all: -r .github/zigbuild-requirements.txt
+          echo "$RUNNER_TEMP/zigbuild/bin" >> "$GITHUB_PATH"
+      - name: Build for Apple
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          # left unset, the linker asks for macOS 15. This keeps the oldest macOS that Rust supports
+          MACOSX_DEPLOYMENT_TARGET="$(rustc --print deployment-target --target "$TARGET" | cut -d= -f2)"
+          export MACOSX_DEPLOYMENT_TARGET
+          cargo zigbuild --release --locked -p zacess-contrast --target "$TARGET"
+          # a wrong linker can leave a file that is not a Mac program. The format is checked too
+          file "target/$TARGET/release/zacess-contrast" | tee /dev/stderr | grep -q 'Mach-O 64-bit'
+
   reports:
     name: Reports against their schemas
     runs-on: ubuntu-latest

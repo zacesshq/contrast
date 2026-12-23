@@ -1,17 +1,20 @@
-# builds zacess-contrast for each platform when a version tag is pushed and attaches each binary
-# with SHA256SUMS to the GitHub release of that tag. Once every file is attached it publishes both
+# builds zacess-contrast for each platform when a release is published and attaches each binary
+# with SHA256SUMS to that release. Once every file is attached it publishes both
 # crates to crates.io and the npm package, each through Trusted Publishing. No registry token is
 # stored anywhere. The release itself is made by a maintainer from a signed tag. This workflow
-# waits for it and never creates one.
+# never creates one. The two Mac programs are built on Linux because GitHub often has no Mac runner
+# free.
 #
 # the Zacess Checks contrast action downloads zacess-contrast-linux-x64 and checks it against
 # SHA256SUMS. Those two names must not change
 
 name: Release
 
+# started by the release and not by the tag. The release then always exists before
+# files are attached
 on:
-  push:
-    tags: ["v*"]
+  release:
+    types: [published]
 
 permissions:
   contents: read
@@ -51,10 +54,10 @@ jobs:
       matrix:
         include:
           - target: aarch64-apple-darwin
-            os: macos-latest
+            os: ubuntu-latest
             asset: zacess-contrast-macos-arm64
           - target: x86_64-apple-darwin
-            os: macos-latest
+            os: ubuntu-latest
             asset: zacess-contrast-macos-x64
           - target: x86_64-unknown-linux-musl
             os: ubuntu-latest
@@ -80,9 +83,28 @@ jobs:
         uses: taiki-e/setup-cross-toolchain-action@be8cad6b026df20e8391bf21ae06f34a569cf34a # v1.46.1
         with:
           target: ${{ matrix.target }}
+      - name: Set up the Apple cross linker
+        if: contains(matrix.target, 'apple')
+        run: |
+          python3 -m venv "$RUNNER_TEMP/zigbuild"
+          "$RUNNER_TEMP/zigbuild/bin/pip" install --no-deps --require-hashes --only-binary :all: -r .github/zigbuild-requirements.txt
+          echo "$RUNNER_TEMP/zigbuild/bin" >> "$GITHUB_PATH"
       # no build cache here: a release binary is built from a clean checkout every time. Nothing
       # a pull request left in a shared cache can reach it
-      - run: cargo build --release --locked -p zacess-contrast --target ${{ matrix.target }}
+      - name: Build for Apple
+        if: contains(matrix.target, 'apple')
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          # left unset, the linker asks for macOS 15. This keeps the oldest macOS that Rust supports
+          MACOSX_DEPLOYMENT_TARGET="$(rustc --print deployment-target --target "$TARGET" | cut -d= -f2)"
+          export MACOSX_DEPLOYMENT_TARGET
+          cargo zigbuild --release --locked -p zacess-contrast --target "$TARGET"
+          # a wrong linker can leave a file that is not a Mac program. The format is checked too
+          file "target/$TARGET/release/zacess-contrast" | tee /dev/stderr | grep -q 'Mach-O 64-bit'
+      - name: Build
+        if: ${{ !contains(matrix.target, 'apple') }}
+        run: cargo build --release --locked -p zacess-contrast --target ${{ matrix.target }}
       - name: Name the binary for the release
         shell: bash
         env:
@@ -147,21 +169,6 @@ jobs:
         run: |
           sha256sum -- zacess-contrast-* > SHA256SUMS
           cat SHA256SUMS
-      - name: Wait for the release of this tag
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          # the maintainer makes the release right after pushing the tag. This is usually quick
-          for attempt in $(seq 1 40); do
-            if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-              exit 0
-            fi
-            echo "No release for $TAG yet (attempt $attempt of 40). Waiting 30 seconds."
-            sleep 30
-          done
-          echo "No release named $TAG exists after 20 minutes. Create it from the tag, then rerun this workflow."
-          exit 1
       - name: Attach
         env:
           GH_TOKEN: ${{ github.token }}
