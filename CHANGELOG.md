@@ -6,7 +6,9 @@ Every notable change to Zacess Contrast is listed here. The format follows
 
 ## [Unreleased]
 
-To be released as 0.3.0, the first version from this repository. Versions 0.1.0 to 0.2.1 of `zacess-contrast` and
+## [0.3.0] - 2026-12-23
+
+The first version from this repository. Versions 0.1.0 to 0.2.1 of `zacess-contrast` and
 `zacess-contrast-core` were published from [Zacess Checks](https://github.com/zacesshq/checks).
 
 ### Added
@@ -30,3 +32,6 @@ To be released as 0.3.0, the first version from this repository. Versions 0.1.0 
 - Black and white background slots that meet the floor now pass. Only those below it are advisory.
 - Colour alone findings list every deficiency under which a pair is too close in one row.
 - ANSI slots are named magenta rather than purple.
+
+[Unreleased]: https://github.com/zacesshq/contrast/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/zacesshq/contrast/releases/tag/v0.3.0
